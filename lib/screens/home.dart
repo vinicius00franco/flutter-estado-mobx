@@ -8,6 +8,7 @@ import '../components/search_input.dart';
 import '../components/theme_toggle_button.dart';
 import '../store/carrinho_store.dart';
 import '../screens/checkout.dart';
+import '../store/favoritos_store.dart'; // NOVO: Importe a store de favoritos
 
 class HomeScreen extends StatelessWidget {
   HomeScreen({Key? key}) : super(key: key);
@@ -17,6 +18,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final carrinhoStore = Provider.of<CarrinhoStore>(context, listen: false);
+    final favoritosStore = Provider.of<FavoritosStore>(context, listen: false); // NOVO: Acesse a store
 
     return Scaffold(
       appBar: AppBar(
@@ -31,21 +33,48 @@ class HomeScreen extends StatelessWidget {
           SliverToBoxAdapter(
             child: SearchInput(searchTextController: searchTextController),
           ),
+
+          // NOVO: Seção de Favoritos Reativa
+          Observer(
+            builder: (_) {
+              if (favoritosStore.listaVazia) {
+                return const SliverToBoxAdapter(child: SizedBox.shrink());
+              }
+              return const SliverToBoxAdapter(
+                child: CategoriaText(titulo: "Favoritos"),
+              );
+            },
+          ),
+          Observer(
+            builder: (_) {
+              if (favoritosStore.listaVazia) {
+                return const SliverToBoxAdapter(child: SizedBox.shrink());
+              }
+              return SliverToBoxAdapter(
+                // Usa o novo parâmetro 'lista' do ItemList
+                child: ItemList(lista: favoritosStore.favoritos),
+              );
+            },
+          ),
+
           const SliverToBoxAdapter(
             child: CategoriaText(titulo: "Mais comprados"),
           ),
+          // ALTERADO: Especifica o parâmetro 'categoria'
           const SliverToBoxAdapter(
             child: ItemList(categoria: "mais comprados"),
           ),
           const SliverToBoxAdapter(
             child: CategoriaText(titulo: "Para o almoço"),
           ),
+          // ALTERADO: Especifica o parâmetro 'categoria'
           const SliverToBoxAdapter(
             child: ItemList(categoria: "para o almoço"),
           ),
           const SliverToBoxAdapter(
             child: CategoriaText(titulo: "Para dividir"),
           ),
+          // ALTERADO: Especifica o parâmetro 'categoria'
           const SliverToBoxAdapter(
             child: ItemList(categoria: "para dividir"),
           ),

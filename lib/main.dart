@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/home.dart';
 import 'store/carrinho_store.dart';
-import 'store/item_store.dart';
 import 'store/theme_store.dart';
+import 'store/favoritos_store.dart';
 import 'themes/app_themes.dart';
 
 void main() {
@@ -19,8 +18,8 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<CarrinhoStore>(create: (_) => CarrinhoStore()),
-        Provider<ItemStore>(create: (_) => ItemStore()),
         Provider<ThemeStore>(create: (_) => ThemeStore()),
+        Provider<FavoritosStore>(create: (_) => FavoritosStore()),
       ],
       child: Consumer<ThemeStore>(
         builder: (context, themeStore, child) {

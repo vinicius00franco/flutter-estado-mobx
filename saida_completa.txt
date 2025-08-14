@@ -1,0 +1,1287 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:provider/provider.dart';
+
+import '../components/item_list.dart';
+import '../components/categoria_text.dart';
+import '../components/search_input.dart';
+import '../components/theme_toggle_button.dart';
+import '../store/carrinho_store.dart';
+import '../screens/checkout.dart';
+import '../store/favoritos_store.dart'; // NOVO: Importe a store de favoritos
+
+class HomeScreen extends StatelessWidget {
+  HomeScreen({Key? key}) : super(key: key);
+
+  final TextEditingController searchTextController = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) {
+    final carrinhoStore = Provider.of<CarrinhoStore>(context, listen: false);
+    final favoritosStore = Provider.of<FavoritosStore>(context, listen: false); // NOVO: Acesse a store
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Panucci Delivery'),
+        actions: [
+          ThemeToggleButton(),
+          SizedBox(width: 8),
+        ],
+      ),
+      body: CustomScrollView(
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: SearchInput(searchTextController: searchTextController),
+          ),
+
+          // NOVO: Seção de Favoritos Reativa
+          Observer(
+            builder: (_) {
+              if (favoritosStore.listaVazia) {
+                return const SliverToBoxAdapter(child: SizedBox.shrink());
+              }
+              return const SliverToBoxAdapter(
+                child: CategoriaText(titulo: "Favoritos"),
+              );
+            },
+          ),
+          Observer(
+            builder: (_) {
+              if (favoritosStore.listaVazia) {
+                return const SliverToBoxAdapter(child: SizedBox.shrink());
+              }
+              return SliverToBoxAdapter(
+                // Usa o novo parâmetro 'lista' do ItemList
+                child: ItemList(lista: favoritosStore.favoritos),
+              );
+            },
+          ),
+
+          const SliverToBoxAdapter(
+            child: CategoriaText(titulo: "Mais comprados"),
+          ),
+          // ALTERADO: Especifica o parâmetro 'categoria'
+          const SliverToBoxAdapter(
+            child: ItemList(categoria: "mais comprados"),
+          ),
+          const SliverToBoxAdapter(
+            child: CategoriaText(titulo: "Para o almoço"),
+          ),
+          // ALTERADO: Especifica o parâmetro 'categoria'
+          const SliverToBoxAdapter(
+            child: ItemList(categoria: "para o almoço"),
+          ),
+          const SliverToBoxAdapter(
+            child: CategoriaText(titulo: "Para dividir"),
+          ),
+          // ALTERADO: Especifica o parâmetro 'categoria'
+          const SliverToBoxAdapter(
+            child: ItemList(categoria: "para dividir"),
+          ),
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Observer(
+                builder: (_) => !carrinhoStore.listaVazia
+                    ? Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => Checkout(homeContext: context),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: Size(double.infinity, 50),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Ver carrinho'),
+                              Text('${carrinhoStore.totalItens} itens'),
+                            ],
+                          ),
+                        ),
+                      )
+                    : SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+import 'package:panucci_delivery/components/order_item.dart';
+import 'package:panucci_delivery/store/carrinho_store.dart';
+import 'package:provider/provider.dart';
+import '../components/payment_method.dart';
+import '../components/payment_total.dart';
+
+class Checkout extends StatelessWidget {
+  const Checkout({Key? key, required this.homeContext}) : super(key: key);
+  final BuildContext homeContext;
+
+  @override
+  Widget build(BuildContext context) {
+    final CarrinhoStore carrinhoStore = Provider.of<CarrinhoStore>(homeContext, listen: false);
+    return SafeArea(
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Checkout'),
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: CustomScrollView(
+            slivers: <Widget>[
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 8.0),
+                  child: Text(
+                    "Pedido",
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    return OrderItem(item: carrinhoStore.listaItem[index]);
+                  },
+                      childCount: carrinhoStore.listaItem.length)),
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 8.0),
+                  child: Text(
+                    "Pagamento",
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(
+                child: PaymentMethod(),
+              ),
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 8.0),
+                  child: Text(
+                    "Confirmar",
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: PaymentTotal(total: carrinhoStore.totalDaCompra),),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: ElevatedButton(
+                      onPressed: () {},
+                      style: ElevatedButton.styleFrom(
+                          elevation: 0,
+                          foregroundColor: Colors.white,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceTint),
+                      child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: const <Widget>[
+                            Padding(
+                              padding: EdgeInsets.only(right: 8.0),
+                              child: Icon(Icons.account_balance_wallet),
+                            ),
+                            Text(
+                              "Pedir",
+                              style: TextStyle(fontWeight: FontWeight.w500),
+                            )
+                          ]),
+                    )),
+              )
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class CheckoutScreen extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Checkout'),
+      ),
+      body: Center(
+        child: Text('Tela de Checkout'),
+      ),
+    );
+  }
+}
+import 'package:panucci_delivery/models/item.dart';
+
+const String _imageInitialPath = "assets/images";
+const List<Item> todosOsItems = <Item>[
+  Item("Chicken Salad", "mais comprados" ,58.90 ,"$_imageInitialPath/chicken-salad.png",),
+  Item("Chicken Tender", "mais comprados", 49.90, "$_imageInitialPath/chicken-tender.png"),
+  Item("Cold Noodles", "para o almoço", 37.50, "$_imageInitialPath/cold-noodles.png"),
+  Item("Hamburger Ink", "para o almoço", 48.50, "$_imageInitialPath/hamburger-ink.png"),
+  Item("Lasagna", "para dividir", 55.00, "$_imageInitialPath/lasagna-bolognese.jpg"),
+  Item("Shrimp 'n rice", "para dividir", 68.50, "$_imageInitialPath/shrimp-n-rice.png"),
+  Item("Chicken Tortilla", "mais comprados", 35.50, "$_imageInitialPath/chicken-tortilla.png"),
+  Item("Coxinhas", "mais comprados", 15.00, "$_imageInitialPath/coxinhas.png"),
+  Item("Fish 'n Salsa", "mais comprados", 45.50, "$_imageInitialPath/fish-n-salsa.png"),
+  Item("Pamonha", "para o almoço", 10.00, "$_imageInitialPath/pamonha.png"),
+  Item("Penne au sugo", "para o almoço", 25.00, "$_imageInitialPath/penne-au-sugo.png"),
+  Item("Rice 'n Beans", "para dividir", 35.00, "$_imageInitialPath/rice-n-beans.jpg"),
+  Item("Spagetti", "para dividir", 20.00, "$_imageInitialPath/spagetti.png"),
+  Item("Steak Veggies", "mais comprados", 68.00, "$_imageInitialPath/steak-veggies.png"),
+  Item("Tapioca Taco", "mais comprados", 25.00, "$_imageInitialPath/tapioca-taco.jpg"),
+];
+class Item {
+  const Item( this.nome, this.categoria, this.preco, this.uri );
+
+  final String nome;
+  final String categoria;
+  final String uri;
+  final double preco;
+
+}
+import 'package:flutter/material.dart';
+import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:provider/provider.dart';
+
+import 'screens/home.dart';
+import 'store/carrinho_store.dart';
+import 'store/item_store.dart'; // READICIONADO: Importe a ItemStore
+import 'store/theme_store.dart';
+import 'store/favoritos_store.dart'; // NOVO: Importe a nova store
+import 'themes/app_themes.dart';
+
+void main() {
+  runApp(MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        Provider<CarrinhoStore>(create: (_) => CarrinhoStore()),
+        Provider<ItemStore>(create: (_) => ItemStore()), // READICIONADO: Provider da ItemStore
+        Provider<ThemeStore>(create: (_) => ThemeStore()),
+        Provider<FavoritosStore>(create: (_) => FavoritosStore()), // NOVO: Adicione o provider da FavoritosStore
+      ],
+      child: Consumer<ThemeStore>(
+        builder: (context, themeStore, child) {
+          return Observer(
+            builder: (_) {
+              // Detecta mudanças no tema do sistema
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                final brightness = MediaQuery.platformBrightnessOf(context);
+                themeStore.updateSystemBrightness(brightness);
+              });
+
+              return MaterialApp(
+                title: 'Panucci Delivery',
+                debugShowCheckedModeBanner: false,
+                theme: AppThemes.lightTheme,
+                darkTheme: AppThemes.darkTheme,
+                themeMode: themeStore.themeMode,
+                home: HomeScreen(),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+import 'package:mobx/mobx.dart';
+
+part 'theme_store.g.dart';
+
+class ThemeStore = _ThemeStore with _$ThemeStore;
+
+abstract class _ThemeStore with Store {
+  @observable
+  ThemeMode themeMode = ThemeMode.system;
+
+  @observable
+  bool isDarkMode = false;
+
+  @action
+  void setThemeMode(ThemeMode mode) {
+    themeMode = mode;
+  }
+
+  @action
+  void toggleTheme() {
+    if (themeMode == ThemeMode.dark) {
+      themeMode = ThemeMode.light;
+    } else {
+      themeMode = ThemeMode.dark;
+    }
+  }
+
+  @action
+  void setSystemTheme() {
+    themeMode = ThemeMode.system;
+  }
+
+  @action
+  void updateSystemBrightness(Brightness brightness) {
+    isDarkMode = brightness == Brightness.dark;
+  }
+
+  @computed
+  bool get isUsingSystemTheme => themeMode == ThemeMode.system;
+
+  @computed
+  bool get isCurrentlyDark {
+    switch (themeMode) {
+      case ThemeMode.dark:
+        return true;
+      case ThemeMode.light:
+        return false;
+      case ThemeMode.system:
+        return isDarkMode;
+    }
+  }
+}
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'favoritos_store.dart';
+
+// **************************************************************************
+// StoreGenerator
+// **************************************************************************
+
+// ignore_for_file: non_constant_identifier_names, unnecessary_brace_in_string_interps, unnecessary_lambdas, prefer_expression_function_bodies, lines_longer_than_80_chars, avoid_as, avoid_annotating_with_dynamic, no_leading_underscores_for_local_identifiers
+
+mixin _$FavoritosStore on _FavoritosStore, Store {
+  Computed<bool>? _$listaVaziaComputed;
+
+  @override
+  bool get listaVazia =>
+      (_$listaVaziaComputed ??= Computed<bool>(() => super.listaVazia,
+              name: '_FavoritosStore.listaVazia'))
+          .value;
+
+  late final _$favoritosAtom =
+      Atom(name: '_FavoritosStore.favoritos', context: context);
+
+  @override
+  ObservableList<Item> get favoritos {
+    _$favoritosAtom.reportRead();
+    return super.favoritos;
+  }
+
+  @override
+  set favoritos(ObservableList<Item> value) {
+    _$favoritosAtom.reportWrite(value, super.favoritos, () {
+      super.favoritos = value;
+    });
+  }
+
+  late final _$_FavoritosStoreActionController =
+      ActionController(name: '_FavoritosStore', context: context);
+
+  @override
+  void toggleFavorito(Item item) {
+    final _$actionInfo = _$_FavoritosStoreActionController.startAction(
+        name: '_FavoritosStore.toggleFavorito');
+    try {
+      return super.toggleFavorito(item);
+    } finally {
+      _$_FavoritosStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  String toString() {
+    return '''
+favoritos: ${favoritos},
+listaVazia: ${listaVazia}
+    ''';
+  }
+}
+import 'package:mobx/mobx.dart';
+
+import '../models/item.dart';
+
+part 'carrinho_store.g.dart';
+
+class CarrinhoStore = _CarrinhoStore with _$CarrinhoStore;
+
+abstract class _CarrinhoStore with Store {
+  @observable
+  List<Item> listaItem = ObservableList<Item>();
+
+  @observable
+  double totalDaCompra = 0;
+
+  @computed
+  int get quantidadeItem => listaItem.length;
+
+  @computed
+  bool get listaVazia => listaItem.isEmpty;
+
+  @computed
+  int get totalItens => listaItem.length;
+
+  @action
+  void adicionaCarrinho(Item item) {
+    listaItem.add(item);
+    atualizaTotalDaCompra();
+  }
+
+  @action
+  void removeCarrinho(Item item) {
+    listaItem.remove(item);
+    atualizaTotalDaCompra();
+  }
+
+  @action
+  void atualizaTotalDaCompra() {
+    totalDaCompra = 0;
+    for(var i = 0; i < listaItem.length; i++){
+      totalDaCompra += listaItem[i].preco;
+    }
+  }
+}
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'item_store.dart';
+
+// **************************************************************************
+// StoreGenerator
+// **************************************************************************
+
+// ignore_for_file: non_constant_identifier_names, unnecessary_brace_in_string_interps, unnecessary_lambdas, prefer_expression_function_bodies, lines_longer_than_80_chars, avoid_as, avoid_annotating_with_dynamic, no_leading_underscores_for_local_identifiers
+
+mixin _$ItemStore on _ItemStore, Store {
+  late final _$valorContadorAtom =
+      Atom(name: '_ItemStore.valorContador', context: context);
+
+  @override
+  int get valorContador {
+    _$valorContadorAtom.reportRead();
+    return super.valorContador;
+  }
+
+  @override
+  set valorContador(int value) {
+    _$valorContadorAtom.reportWrite(value, super.valorContador, () {
+      super.valorContador = value;
+    });
+  }
+
+  late final _$_ItemStoreActionController =
+      ActionController(name: '_ItemStore', context: context);
+
+  @override
+  void adicionaItem() {
+    final _$actionInfo = _$_ItemStoreActionController.startAction(
+        name: '_ItemStore.adicionaItem');
+    try {
+      return super.adicionaItem();
+    } finally {
+      _$_ItemStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  void removerItem() {
+    final _$actionInfo = _$_ItemStoreActionController.startAction(
+        name: '_ItemStore.removerItem');
+    try {
+      return super.removerItem();
+    } finally {
+      _$_ItemStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  String toString() {
+    return '''
+valorContador: ${valorContador}
+    ''';
+  }
+}
+import 'package:mobx/mobx.dart';
+
+part 'item_store.g.dart';
+
+class ItemStore = _ItemStore with _$ItemStore;
+
+abstract class _ItemStore with Store {
+  @observable
+  int valorContador = 0;
+
+  @action
+  void adicionaItem() {
+    valorContador++;
+  }
+
+  @action
+  void removerItem() {
+    if (valorContador > 0) {
+      valorContador--;
+    }
+  }
+
+  @action
+  void zerarContador() {
+    valorContador = 0;
+  }
+}
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'carrinho_store.dart';
+
+// **************************************************************************
+// StoreGenerator
+// **************************************************************************
+
+// ignore_for_file: non_constant_identifier_names, unnecessary_brace_in_string_interps, unnecessary_lambdas, prefer_expression_function_bodies, lines_longer_than_80_chars, avoid_as, avoid_annotating_with_dynamic, no_leading_underscores_for_local_identifiers
+
+mixin _$CarrinhoStore on _CarrinhoStore, Store {
+  Computed<int>? _$quantidadeItemComputed;
+
+  @override
+  int get quantidadeItem =>
+      (_$quantidadeItemComputed ??= Computed<int>(() => super.quantidadeItem,
+              name: '_CarrinhoStore.quantidadeItem'))
+          .value;
+  Computed<bool>? _$listaVaziaComputed;
+
+  @override
+  bool get listaVazia =>
+      (_$listaVaziaComputed ??= Computed<bool>(() => super.listaVazia,
+              name: '_CarrinhoStore.listaVazia'))
+          .value;
+
+  late final _$listaItemAtom =
+      Atom(name: '_CarrinhoStore.listaItem', context: context);
+
+  @override
+  List<Item> get listaItem {
+    _$listaItemAtom.reportRead();
+    return super.listaItem;
+  }
+
+  @override
+  set listaItem(List<Item> value) {
+    _$listaItemAtom.reportWrite(value, super.listaItem, () {
+      super.listaItem = value;
+    });
+  }
+
+  late final _$totalDaCompraAtom =
+      Atom(name: '_CarrinhoStore.totalDaCompra', context: context);
+
+  @override
+  double get totalDaCompra {
+    _$totalDaCompraAtom.reportRead();
+    return super.totalDaCompra;
+  }
+
+  @override
+  set totalDaCompra(double value) {
+    _$totalDaCompraAtom.reportWrite(value, super.totalDaCompra, () {
+      super.totalDaCompra = value;
+    });
+  }
+
+  late final _$_CarrinhoStoreActionController =
+      ActionController(name: '_CarrinhoStore', context: context);
+
+  @override
+  void adicionaCarrinho(Item item) {
+    final _$actionInfo = _$_CarrinhoStoreActionController.startAction(
+        name: '_CarrinhoStore.adicionaCarrinho');
+    try {
+      return super.adicionaCarrinho(item);
+    } finally {
+      _$_CarrinhoStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  void removeCarrinho(Item item) {
+    final _$actionInfo = _$_CarrinhoStoreActionController.startAction(
+        name: '_CarrinhoStore.removeCarrinho');
+    try {
+      return super.removeCarrinho(item);
+    } finally {
+      _$_CarrinhoStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  void atualizaTotalDaCompra() {
+    final _$actionInfo = _$_CarrinhoStoreActionController.startAction(
+        name: '_CarrinhoStore.atualizaTotalDaCompra');
+    try {
+      return super.atualizaTotalDaCompra();
+    } finally {
+      _$_CarrinhoStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  String toString() {
+    return '''
+listaItem: ${listaItem},
+totalDaCompra: ${totalDaCompra},
+quantidadeItem: ${quantidadeItem},
+listaVazia: ${listaVazia}
+    ''';
+  }
+}
+import 'package:mobx/mobx.dart';
+import '../models/item.dart';
+
+part 'favoritos_store.g.dart';
+
+class FavoritosStore = _FavoritosStore with _$FavoritosStore;
+
+abstract class _FavoritosStore with Store {
+  @observable
+  ObservableList<Item> favoritos = ObservableList<Item>();
+
+  @action
+  void toggleFavorito(Item item) {
+    if (isFavorito(item)) {
+      favoritos.removeWhere((i) => i.nome == item.nome);
+    } else {
+      favoritos.add(item);
+    }
+  }
+
+  bool isFavorito(Item item) {
+    return favoritos.any((i) => i.nome == item.nome);
+  }
+
+  @computed
+  bool get listaVazia => favoritos.isEmpty;
+}
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'theme_store.dart';
+
+// **************************************************************************
+// StoreGenerator
+// **************************************************************************
+
+// ignore_for_file: non_constant_identifier_names, unnecessary_brace_in_string_interps, unnecessary_lambdas, prefer_expression_function_bodies, lines_longer_than_80_chars, avoid_as, avoid_annotating_with_dynamic, no_leading_underscores_for_local_identifiers
+
+mixin _$ThemeStore on _ThemeStore, Store {
+  late final _$themeModeAtom =
+      Atom(name: '_ThemeStore.themeMode', context: context);
+
+  @override
+  ThemeMode get themeMode {
+    _$themeModeAtom.reportRead();
+    return super.themeMode;
+  }
+
+  @override
+  set themeMode(ThemeMode value) {
+    _$themeModeAtom.reportWrite(value, super.themeMode, () {
+      super.themeMode = value;
+    });
+  }
+
+  late final _$isDarkModeAtom =
+      Atom(name: '_ThemeStore.isDarkMode', context: context);
+
+  @override
+  bool get isDarkMode {
+    _$isDarkModeAtom.reportRead();
+    return super.isDarkMode;
+  }
+
+  @override
+  set isDarkMode(bool value) {
+    _$isDarkModeAtom.reportWrite(value, super.isDarkMode, () {
+      super.isDarkMode = value;
+    });
+  }
+
+  late final _$_ThemeStoreActionController =
+      ActionController(name: '_ThemeStore', context: context);
+
+  @override
+  void setThemeMode(ThemeMode mode) {
+    final _$actionInfo = _$_ThemeStoreActionController.startAction(
+        name: '_ThemeStore.setThemeMode');
+    try {
+      return super.setThemeMode(mode);
+    } finally {
+      _$_ThemeStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  void toggleTheme() {
+    final _$actionInfo = _$_ThemeStoreActionController.startAction(
+        name: '_ThemeStore.toggleTheme');
+    try {
+      return super.toggleTheme();
+    } finally {
+      _$_ThemeStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  void setSystemTheme() {
+    final _$actionInfo = _$_ThemeStoreActionController.startAction(
+        name: '_ThemeStore.setSystemTheme');
+    try {
+      return super.setSystemTheme();
+    } finally {
+      _$_ThemeStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  void updateSystemBrightness(Brightness brightness) {
+    final _$actionInfo = _$_ThemeStoreActionController.startAction(
+        name: '_ThemeStore.updateSystemBrightness');
+    try {
+      return super.updateSystemBrightness(brightness);
+    } finally {
+      _$_ThemeStoreActionController.endAction(_$actionInfo);
+    }
+  }
+
+  @override
+  String toString() {
+    return '''
+themeMode: ${themeMode},
+isDarkMode: ${isDarkMode}
+    ''';
+  }
+}
+import 'package:flutter/material.dart';
+
+class AppThemes {
+  // Cores primárias do app
+  static const Color primaryColor = Color(0xFF6750A4);
+  static const Color primaryLightColor = Color(0xFF9A82DB);
+  static const Color primaryDarkColor = Color(0xFF4F378B);
+
+  // Tema claro
+  static ThemeData get lightTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primaryColor,
+        brightness: Brightness.light,
+      ),
+      appBarTheme: AppBarTheme(
+        elevation: 0,
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.black87,
+        titleTextStyle: TextStyle(
+          color: Colors.black87,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      cardTheme: const CardThemeData(
+        elevation: 2,
+        shadowColor: Colors.black12,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          elevation: 2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        filled: true,
+        fillColor: Colors.grey[50],
+      ),
+    );
+  }
+
+  // Tema escuro
+  static ThemeData get darkTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primaryColor,
+        brightness: Brightness.dark,
+      ),
+      appBarTheme: AppBarTheme(
+        elevation: 0,
+        centerTitle: true,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        titleTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      cardTheme: const CardThemeData(
+        elevation: 2,
+        shadowColor: Colors.black26,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          elevation: 2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        filled: true,
+        fillColor: Colors.grey[900],
+      ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:provider/provider.dart';
+import '../store/theme_store.dart';
+
+class ThemeToggleButton extends StatelessWidget {
+  const ThemeToggleButton({Key? key}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final themeStore = Provider.of<ThemeStore>(context);
+
+    return Observer(
+      builder: (_) => PopupMenuButton<ThemeMode>(
+        icon: Icon(
+          themeStore.isCurrentlyDark
+            ? Icons.dark_mode
+            : Icons.light_mode,
+        ),
+        onSelected: (ThemeMode mode) {
+          themeStore.setThemeMode(mode);
+        },
+        itemBuilder: (BuildContext context) => <PopupMenuEntry<ThemeMode>>[
+          PopupMenuItem<ThemeMode>(
+            value: ThemeMode.system,
+            child: Row(
+              children: [
+                Icon(Icons.brightness_auto),
+                SizedBox(width: 8),
+                Text('Sistema'),
+                if (themeStore.themeMode == ThemeMode.system)
+                  Spacer(),
+                if (themeStore.themeMode == ThemeMode.system)
+                  Icon(Icons.check, color: Theme.of(context).primaryColor),
+              ],
+            ),
+          ),
+          PopupMenuItem<ThemeMode>(
+            value: ThemeMode.light,
+            child: Row(
+              children: [
+                Icon(Icons.light_mode),
+                SizedBox(width: 8),
+                Text('Claro'),
+                if (themeStore.themeMode == ThemeMode.light)
+                  Spacer(),
+                if (themeStore.themeMode == ThemeMode.light)
+                  Icon(Icons.check, color: Theme.of(context).primaryColor),
+              ],
+            ),
+          ),
+          PopupMenuItem<ThemeMode>(
+            value: ThemeMode.dark,
+            child: Row(
+              children: [
+                Icon(Icons.dark_mode),
+                SizedBox(width: 8),
+                Text('Escuro'),
+                if (themeStore.themeMode == ThemeMode.dark)
+                  Spacer(),
+                if (themeStore.themeMode == ThemeMode.dark)
+                  Icon(Icons.check, color: Theme.of(context).primaryColor),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+
+class PaymentMethod extends StatelessWidget {
+const PaymentMethod({ Key? key }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context){
+    return Row(children: <Widget>[
+        const Image(
+          width: 30,
+          image: AssetImage("assets/images/visa.png"),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text("VISA Classic", style: TextStyle(fontWeight: FontWeight.w500),),
+                Text("****-6789", style: TextStyle(color: Color(0xFF9C9C9C)),),
+              ],
+            ),
+          ),
+        ),
+        const Icon(Icons.arrow_forward_ios),
+    ],);
+  }
+}
+import 'package:flutter/material.dart';
+import 'package:panucci_delivery/models/item.dart';
+
+class OrderItem extends StatelessWidget {
+  const OrderItem(
+      {Key? key,
+      required this.item})
+      : super(key: key);
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          Container(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(25)),
+            clipBehavior: Clip.hardEdge,
+            child: Image(
+              width: 42,
+              height: 42,
+              image: AssetImage(item.uri),
+              fit: BoxFit.cover,
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8.0),
+                    child: Text(item.nome, style: const TextStyle(fontWeight: FontWeight.w600),),
+                  ),
+                  Text(item.preco.toStringAsFixed(2)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+
+class CategoriaText extends StatelessWidget {
+  const CategoriaText({Key? key, required this.titulo}) : super(key: key);
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Text(
+        titulo,
+        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+
+class PaymentTotal extends StatelessWidget {
+  const PaymentTotal({Key? key, required this.total}) : super(key: key);
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8.0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              const Text("Total:",
+                  style: TextStyle(color: Color(0xFF9D9D9D))),
+              Text("R\$ ${total.toStringAsFixed(2)}",
+                  style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+import 'package:flutter/material.dart';
+import 'package:flutter_mobx/flutter_mobx.dart'; // NOVO
+import 'package:panucci_delivery/components/contador.dart';
+import 'package:provider/provider.dart'; // NOVO
+
+import '../models/item.dart';
+import '../store/favoritos_store.dart'; // NOVO
+
+class Cartao extends StatelessWidget {
+  const Cartao({Key? key, required this.item}) : super(key: key);
+  final Item item;
+
+  @override
+  Widget build(BuildContext context) {
+    // NOVO: Acessa a FavoritosStore
+    final favoritosStore = Provider.of<FavoritosStore>(context, listen: false);
+
+    return Card(
+      color: const Color(0xFFF6F6F6),
+      elevation: 0,
+      clipBehavior: Clip.hardEdge,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 134),
+        // NOVO: Usaremos um Stack para sobrepor o ícone na imagem
+        child: Stack(
+          children: <Widget>[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Image(
+                  image: AssetImage(item.uri),
+                  width: double.infinity,
+                  height: 50,
+                  fit: BoxFit.cover,
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 8.0),
+                        child: Text(
+                          item.nome,
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.only(bottom: 8.0),
+                        child: Text("R\$ ${item.preco.toStringAsFixed(2)}"),
+                      ),
+                      Contador(item: item),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            // NOVO: Widget do botão de favorito
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Observer( // Torna o ícone reativo
+                builder: (_) {
+                  return InkWell(
+                    onTap: () {
+                      favoritosStore.toggleFavorito(item);
+                    },
+                    child: Container(
+                      padding: EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.7),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        favoritosStore.isFavorito(item)
+                            ? Icons.favorite
+                            : Icons.favorite_border,
+                        color: Theme.of(context).primaryColor,
+                        size: 18,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+import 'package:panucci_delivery/cardapio.dart';
+
+import '../models/item.dart';
+import 'cartao.dart';
+
+class ItemList extends StatelessWidget {
+  // ALTERADO: Adicionado um parâmetro opcional 'lista'
+  const ItemList({Key? key, this.categoria, this.lista}) : super(key: key);
+
+  final String? categoria;
+  final List<Item>? lista; // NOVO
+  final List<Item> cardapio = todosOsItems;
+
+  @override
+  Widget build(BuildContext context) {
+    // ALTERADO: A lista a ser usada agora é definida por uma condição
+    final List<Item> itensFiltrados = lista ?? cardapio;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16.0, 0.0, 16.0, 32.0),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 150),
+        child: ListView.builder(
+          itemBuilder: (context, index) {
+            // ALTERADO: A lógica de filtragem agora é condicional
+            if (categoria != null) {
+              if (itensFiltrados[index].categoria == categoria) {
+                return Cartao(item: itensFiltrados[index]);
+              } else {
+                return Container();
+              }
+            } else {
+              // Se nenhuma categoria for fornecida, exibe o item (para a lista de favoritos)
+              return Cartao(item: itensFiltrados[index]);
+            }
+          },
+          scrollDirection: Axis.horizontal,
+          itemCount: itensFiltrados.length,
+        ),
+      ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+
+class SearchInput extends StatelessWidget {
+const SearchInput({ Key? key, required this.searchTextController}) : super(key: key);
+final TextEditingController searchTextController;
+
+  @override
+  Widget build(BuildContext context){
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: TextFormField(
+                  controller: searchTextController,
+                  decoration: const InputDecoration(
+                    contentPadding: EdgeInsets.all(8.0),
+                    constraints: BoxConstraints(maxHeight: 45),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(50))),
+                    hintText: "Buscar um item",
+                    prefixIcon: Icon(Icons.search),
+                ),
+              ),
+    );
+  }
+}
+import 'package:flutter/material.dart';
+import 'package:flutter_mobx/flutter_mobx.dart';
+import 'package:panucci_delivery/store/item_store.dart';
+import 'package:provider/provider.dart';
+
+import '../models/item.dart';
+import '../store/carrinho_store.dart';
+
+class Contador extends StatelessWidget {
+Contador({ Key? key, required this.item }) : super(key: key);
+  final ItemStore itemStore = ItemStore();
+  final Item item;
+
+  @override
+  Widget build(BuildContext context){
+    final carrinhoStore = Provider.of<CarrinhoStore>(context, listen: false);
+    return Observer(
+      builder: (_) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              if (itemStore.valorContador > 0) {
+                itemStore.removerItem();
+                carrinhoStore.removeCarrinho(item);
+              }
+                
+            },
+            child: const Icon(Icons.remove_circle_outline, size: 20,),
+          ),
+          Text(itemStore.valorContador.toString()),
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              itemStore.adicionaItem();
+              carrinhoStore.adicionaCarrinho(item);
+            },
+            child: const Icon(Icons.add_circle_outline, size: 20,),
+          ),
+        ],
+      ),
+    );
+  }
+}
+name: panucci_delivery
+description: App de delivery do restaurante Panucci com gerenciamento de estado MobX
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.5
+  mobx: ^2.2.0
+  flutter_mobx: ^2.2.0
+  provider: ^6.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.1
+  mobx_codegen: ^2.3.0
+  build_runner: ^2.4.7
+  json_annotation: ^4.8.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
